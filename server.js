@@ -86,6 +86,7 @@ function botThink(r, k, dt) {
   const c = Math.cos(k.ph), dx = (k.tTh - k.th) * k.L * c, dy = (k.tPh - k.ph) * k.L, diff = wrap(Math.atan2(dx, dy) - k.al);
   if (Math.hypot(dx, dy) < 1.5) k.pull = false; else { k.pull = Math.abs(diff) < .5; if (k.pull) k.al += clamp(diff, -2.5 * dt, 2.5 * dt); }
   if (k.ph < .3 && Math.cos(k.al) < .2) k.pull = false;
+  k.dheel = !!k.pech && !k.pull && Math.floor(r.t * .7 + k.id) % 2 === 0;
   const W = r.wind.s, sp = (k.pull ? 15 : 3) * W;
   if (!k.pull) k.al = wrap(k.al + k.spin * dt);
   const cc = Math.max(.25, Math.cos(k.ph));
@@ -125,8 +126,8 @@ function tick(r, dt) {
     if (!a.pech || a.id > a.pech || !a.alive) continue;
     const b = r.kites.get(a.pech); if (!b || !b.alive) continue;
     const da = DORS[a.dor] || DORS.saada, db = DORS[b.dor] || DORS.saada;
-    b.hp -= dt * 14 * da.cut * (a.pull ? 1.5 : 1) * (b.pull ? 1.15 : .85) * rand(.75, 1.25);
-    a.hp -= dt * 14 * db.cut * (b.pull ? 1.5 : 1) * (a.pull ? 1.15 : .85) * rand(.75, 1.25);
+    const hit = (X, Y, dY) => dt * 14 * dY.cut * (Y.pull ? 1.5 : 1) * (Y.dheel && X.pull ? 1.45 : 1) * (X.pull ? 1.15 : X.dheel ? .7 : .85) * rand(.75, 1.25);
+    const hb = hit(b, a, da), ha = hit(a, b, db); b.hp -= hb; a.hp -= ha;
     if (b.hp <= 0) cut(r, b, a); else if (a.hp <= 0) cut(r, a, b);
   }
   const r3 = v => Math.round(v * 1000) / 1000;
@@ -168,7 +169,7 @@ wss.on('connection', ws => {
       roster(room);
     } else if (m.t === 'st' && me && me.alive && Array.isArray(m.a)) {
       const d = DORS[me.dor];
-      me.th = num(m.a[0], -1.3, 1.3, me.th); me.ph = num(m.a[1], -.2, 1.4, me.ph); me.L = num(m.a[2], 10, d.len + 5, me.L); me.al = num(m.a[3], -50, 50, me.al); me.pull = !!m.a[4];
+      me.th = num(m.a[0], -1.3, 1.3, me.th); me.ph = num(m.a[1], -.2, 1.4, me.ph); me.L = num(m.a[2], 10, d.len + 5, me.L); me.al = num(m.a[3], -50, 50, me.al); me.pull = !!m.a[4]; me.dheel = !me.pull && !!m.a[5];
     } else if (m.t === 'crash' && me && me.alive) {
       cut(room, me, null);
     } else if (m.t === 'spawn' && me && !me.alive) {
